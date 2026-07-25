@@ -1,0 +1,11 @@
+{
+  "n_reference": 5000,
+  "n_current": 5000,
+  "n_columns": 39,
+  "n_drifted_features": 8,
+  "share_drifted": 0.2051,
+  "dataset_drift": false,
+  "prediction_psi": 0.2695,
+  "reference_score_mean": 0.5002,
+  "current_score_mean": 0.5239
+}

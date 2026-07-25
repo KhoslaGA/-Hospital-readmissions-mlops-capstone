@@ -1,0 +1,38 @@
+{
+  "best_model": "xgboost_advanced",
+  "registered_version": 2,
+  "validation": {
+    "roc_auc": 0.6569,
+    "pr_auc": 0.1772,
+    "f1": 0.2354,
+    "recall": 0.4612,
+    "precision": 0.158,
+    "accuracy": 0.7313
+  },
+  "test": {
+    "roc_auc": 0.6383,
+    "pr_auc": 0.1691,
+    "f1": 0.2232,
+    "recall": 0.4486,
+    "precision": 0.1485,
+    "accuracy": 0.72
+  },
+  "all_validation": {
+    "logistic_regression_baseline": {
+      "roc_auc": 0.654,
+      "pr_auc": 0.171,
+      "f1": 0.2276,
+      "recall": 0.5448,
+      "precision": 0.1438,
+      "accuracy": 0.6684
+    },
+    "xgboost_advanced": {
+      "roc_auc": 0.6569,
+      "pr_auc": 0.1772,
+      "f1": 0.2354,
+      "recall": 0.4612,
+      "precision": 0.158,
+      "accuracy": 0.7313
+    }
+  }
+}

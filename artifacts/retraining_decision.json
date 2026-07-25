@@ -1,0 +1,32 @@
+{
+  "timestamp_utc": "2026-07-20T13:05:53+00:00",
+  "drift_summary": {
+    "n_reference": 5000,
+    "n_current": 5000,
+    "n_columns": 39,
+    "n_drifted_features": 8,
+    "share_drifted": 0.2051,
+    "dataset_drift": false,
+    "prediction_psi": 0.2695,
+    "reference_score_mean": 0.5002,
+    "current_score_mean": 0.5239
+  },
+  "thresholds": {
+    "prediction_psi": 0.2,
+    "drift_share": 0.3,
+    "dataset_drift": true
+  },
+  "triggers_fired": [
+    "prediction PSI 0.270 > 0.2 (significant prediction drift)"
+  ],
+  "retrained": true,
+  "new_model": "xgboost_advanced",
+  "new_test_metrics": {
+    "roc_auc": 0.6383,
+    "pr_auc": 0.1691,
+    "f1": 0.2232,
+    "recall": 0.4486,
+    "precision": 0.1485,
+    "accuracy": 0.72
+  }
+}
