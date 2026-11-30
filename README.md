@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/KhoslaGA/-Hospital-readmissions-mlops-capstone/actions/workflows/ci.yml/badge.svg)](https://github.com/KhoslaGA/-Hospital-readmissions-mlops-capstone/actions/workflows/ci.yml)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/KhoslaGA/-Hospital-readmissions-mlops-capstone/blob/main/colab_quickstart.ipynb)
-[![Open v2 in Colab](https://img.shields.io/badge/Colab-v2%20calibration-F9AB00?logo=googlecolab)](https://colab.research.google.com/github/KhoslaGA/-Hospital-readmissions-mlops-capstone/blob/capstone-v2/calibration_and_threshold.ipynb)
+[![Open v2 in Colab](https://img.shields.io/badge/Colab-v2%20calibration-F9AB00?logo=googlecolab)](https://colab.research.google.com/github/KhoslaGA/-Hospital-readmissions-mlops-capstone/blob/main/calibration_and_threshold.ipynb)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
 
 Predicts whether a diabetic patient will be readmitted to hospital within 30 days, and runs the
