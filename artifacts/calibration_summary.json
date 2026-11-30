@@ -1,0 +1,208 @@
+{
+  "costs_assumed": {
+    "readmission_cost": 15000.0,
+    "intervention_cost": 500.0,
+    "effectiveness": 0.25
+  },
+  "calibration_test": {
+    "raw": {
+      "mean_predicted": 0.4021,
+      "observed_rate": 0.0897,
+      "brier": 0.1912,
+      "log_loss": 0.5658,
+      "ece": 0.3124,
+      "roc_auc": 0.6383
+    },
+    "isotonic": {
+      "mean_predicted": 0.0897,
+      "observed_rate": 0.0897,
+      "brier": 0.0794,
+      "log_loss": 0.294,
+      "ece": 0.0093,
+      "roc_auc": 0.6376
+    }
+  },
+  "thresholds": {
+    "cost_formula": 0.13333,
+    "tuned_on_validation": 0.1333,
+    "raw_score_tuned_on_validation": 0.5529
+  },
+  "policies_test": {
+    "raw_score_at_0.5 (v1 default)": {
+      "threshold": 0.5,
+      "flagged": 3790,
+      "flagged_share": 0.2708,
+      "true_positives": 563,
+      "recall": 0.4486,
+      "precision": 0.1485,
+      "net_saving": 216250.0,
+      "net_saving_per_1000_patients": 15451.95
+    },
+    "calibrated_at_cost_threshold": {
+      "threshold": 0.13333,
+      "flagged": 2458,
+      "flagged_share": 0.1756,
+      "true_positives": 418,
+      "recall": 0.3331,
+      "precision": 0.1701,
+      "net_saving": 338500.0,
+      "net_saving_per_1000_patients": 24187.21
+    },
+    "calibrated_at_tuned_threshold": {
+      "threshold": 0.1333,
+      "flagged": 2459,
+      "flagged_share": 0.1757,
+      "true_positives": 419,
+      "recall": 0.3339,
+      "precision": 0.1704,
+      "net_saving": 341750.0,
+      "net_saving_per_1000_patients": 24419.44
+    },
+    "raw_score_at_tuned_threshold (control)": {
+      "threshold": 0.5529,
+      "flagged": 2460,
+      "flagged_share": 0.1758,
+      "true_positives": 420,
+      "recall": 0.3347,
+      "precision": 0.1707,
+      "net_saving": 345000.0,
+      "net_saving_per_1000_patients": 24651.66
+    },
+    "flag_everyone": {
+      "threshold": 0.0,
+      "flagged": 13995,
+      "flagged_share": 1.0,
+      "true_positives": 1255,
+      "recall": 1.0,
+      "precision": 0.0897,
+      "net_saving": -2291250.0,
+      "net_saving_per_1000_patients": -163719.19
+    }
+  },
+  "reliability_test": {
+    "raw": [
+      {
+        "decile": 1,
+        "n": 1400,
+        "mean_predicted": 0.13259999454021454,
+        "observed_rate": 0.0414
+      },
+      {
+        "decile": 2,
+        "n": 1399,
+        "mean_predicted": 0.23090000450611115,
+        "observed_rate": 0.0615
+      },
+      {
+        "decile": 3,
+        "n": 1400,
+        "mean_predicted": 0.28870001435279846,
+        "observed_rate": 0.0557
+      },
+      {
+        "decile": 4,
+        "n": 1399,
+        "mean_predicted": 0.335099995136261,
+        "observed_rate": 0.06
+      },
+      {
+        "decile": 5,
+        "n": 1400,
+        "mean_predicted": 0.37770000100135803,
+        "observed_rate": 0.0793
+      },
+      {
+        "decile": 6,
+        "n": 1399,
+        "mean_predicted": 0.41940000653266907,
+        "observed_rate": 0.0736
+      },
+      {
+        "decile": 7,
+        "n": 1399,
+        "mean_predicted": 0.4629000127315521,
+        "observed_rate": 0.0901
+      },
+      {
+        "decile": 8,
+        "n": 1400,
+        "mean_predicted": 0.510699987411499,
+        "observed_rate": 0.1157
+      },
+      {
+        "decile": 9,
+        "n": 1399,
+        "mean_predicted": 0.570900022983551,
+        "observed_rate": 0.1222
+      },
+      {
+        "decile": 10,
+        "n": 1400,
+        "mean_predicted": 0.6915000081062317,
+        "observed_rate": 0.1971
+      }
+    ],
+    "isotonic": [
+      {
+        "decile": 1,
+        "n": 1400,
+        "mean_predicted": 0.03539999946951866,
+        "observed_rate": 0.0407
+      },
+      {
+        "decile": 2,
+        "n": 1399,
+        "mean_predicted": 0.04399999976158142,
+        "observed_rate": 0.0529
+      },
+      {
+        "decile": 3,
+        "n": 1400,
+        "mean_predicted": 0.04619999974966049,
+        "observed_rate": 0.0657
+      },
+      {
+        "decile": 4,
+        "n": 1399,
+        "mean_predicted": 0.066600002348423,
+        "observed_rate": 0.0565
+      },
+      {
+        "decile": 5,
+        "n": 1400,
+        "mean_predicted": 0.07609999924898148,
+        "observed_rate": 0.0857
+      },
+      {
+        "decile": 6,
+        "n": 1399,
+        "mean_predicted": 0.0812000036239624,
+        "observed_rate": 0.0729
+      },
+      {
+        "decile": 7,
+        "n": 1399,
+        "mean_predicted": 0.09220000356435776,
+        "observed_rate": 0.0951
+      },
+      {
+        "decile": 8,
+        "n": 1400,
+        "mean_predicted": 0.10930000245571136,
+        "observed_rate": 0.1086
+      },
+      {
+        "decile": 9,
+        "n": 1399,
+        "mean_predicted": 0.13650000095367432,
+        "observed_rate": 0.1215
+      },
+      {
+        "decile": 10,
+        "n": 1400,
+        "mean_predicted": 0.2093999981880188,
+        "observed_rate": 0.1971
+      }
+    ]
+  }
+}

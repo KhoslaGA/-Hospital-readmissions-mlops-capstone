@@ -11,3 +11,4 @@ mlflow.db
 
 # OS
 .DS_Store
+artifacts/calibrated_model.pkl

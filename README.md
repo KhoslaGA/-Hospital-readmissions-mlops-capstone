@@ -2,6 +2,7 @@
 
 [![ci](https://github.com/KhoslaGA/-Hospital-readmissions-mlops-capstone/actions/workflows/ci.yml/badge.svg)](https://github.com/KhoslaGA/-Hospital-readmissions-mlops-capstone/actions/workflows/ci.yml)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/KhoslaGA/-Hospital-readmissions-mlops-capstone/blob/main/colab_quickstart.ipynb)
+[![Open v2 in Colab](https://img.shields.io/badge/Colab-v2%20calibration-F9AB00?logo=googlecolab)](https://colab.research.google.com/github/KhoslaGA/-Hospital-readmissions-mlops-capstone/blob/capstone-v2-calibration/calibration_and_threshold.ipynb)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
 
 Predicts whether a diabetic patient will be readmitted to hospital within 30 days, and runs the
@@ -56,6 +57,50 @@ on the rare positives.
 
 ---
 
+## v2: calibrated probabilities and a cost-based alert threshold
+
+v1 ranked patients but its scores were not probabilities, and it flagged everyone above an arbitrary
+0.5. v2 (`src/calibrate.py`, `calibration_and_threshold.ipynb`) fits **isotonic regression** on the
+validation split's scores, then picks the alert threshold from an explicit cost model. Everything
+below is measured on the untouched test split (13,995 patients, 8.97% readmitted).
+
+| Test split | Raw score (v1) | Isotonic-calibrated (v2) |
+|---|---|---|
+| Mean predicted vs observed rate (0.0897) | 0.4021 | **0.0897** |
+| Brier score (lower is better) | 0.1912 | **0.0794** |
+| Log loss | 0.5658 | **0.2940** |
+| Expected calibration error (10 deciles) | 0.3124 | **0.0093** |
+| ROC-AUC | 0.6383 | 0.6376 |
+
+Calibration fixes what the score *means*, not how well it ranks: ROC-AUC is essentially unchanged.
+
+**Threshold from cost.** Flagging a patient for a post-discharge intervention costs the intervention
+for certain, and saves `effectiveness × readmission cost` only if they would have been readmitted.
+With a calibrated probability *p*, flag when `p > intervention_cost / (effectiveness × readmission_cost)`.
+The costs are **illustrative assumptions**, not hospital data: readmission $15,000, intervention
+$500, intervention prevents 25% of readmissions, giving a threshold of 0.133.
+
+| Policy (scored on test) | Threshold | Flagged | Recall | Precision | Net saving per 1,000 patients |
+|---|---|---|---|---|---|
+| v1: raw score ≥ 0.5 | 0.50 | 27.1% | 0.449 | 0.149 | $15,452 |
+| **v2: calibrated ≥ cost formula** | 0.133 | 17.6% | 0.333 | 0.170 | **$24,187** |
+| Calibrated, threshold tuned on validation | 0.133 | 17.6% | 0.334 | 0.170 | $24,419 |
+| Control: raw score, threshold tuned on validation | 0.553 | 17.6% | 0.335 | 0.171 | $24,651 |
+| Flag everyone | 0 | 100% | 1.000 | 0.090 | −$163,719 |
+
+What this does and does not show:
+
+- The gain over v1 comes from **choosing the threshold from cost**. The control row shows that a
+  threshold tuned directly on the raw score lands in the same place. Calibration's contribution is
+  that the threshold can be written down from the economics with no tuning, re-derived instantly
+  when a cost changes, and that the score can be read as a real probability (for budgeting a
+  programme, or pricing).
+- The answer depends heavily on the assumptions. Across intervention costs of $250–$1,000 and
+  effectiveness of 15–40%, the formula threshold ranges from 0.04 to 0.44 and the share of patients
+  flagged from 0.1% to 94% (sensitivity table in the notebook).
+
+---
+
 ## Monitoring and automated retraining
 
 Two monthly post-deployment batches of 5,000 encounters were **simulated** and compared against
@@ -100,11 +145,15 @@ model version, re-pointed the `production` alias, and wrote a timestamped decisi
 
 - **Modest discrimination (test ROC-AUC 0.64).** The features are administrative codes, not
   clinical notes or lab trends, and 30-day readmission is hard to predict from this data.
-- **Scores are not calibrated probabilities.** Class weighting pushes the average score to about
-  0.50 against a 9% base rate, so the API's `readmission_probability` should be read as a risk
-  score. Next step: isotonic or Platt calibration.
-- **The 0.5 decision threshold is not tuned.** It should come from the cost of a missed
-  readmission versus a false alarm.
+- **The API still serves the raw score.** v2 calibrates it (test mean score 0.40 → 0.09, matching
+  the 9% base rate) and derives the threshold from cost, but `app.py` has not been switched to the
+  calibrated model yet, so `readmission_probability` from the API is still a risk ranking.
+- **The cost figures are assumptions.** A real deployment needs the hospital's own costs and the
+  intervention's measured effect; the threshold moves a lot when they change.
+- **Calibration re-uses the validation split**, which also chose between the two models. With only
+  two candidates the leakage is small, but a separate calibration split would be cleaner.
+- **Calibration can drift.** If the readmission rate shifts, re-fit the isotonic step on recent
+  labelled data before retraining the whole model.
 - **The drift is simulated, and retraining re-uses the same labelled data.** In production,
   retraining would wait for fresh outcome labels, which arrive at least 30 days late.
 - **Validation-to-test drop (0.657 → 0.638).** Cross-validation would give a tighter estimate.
@@ -127,6 +176,7 @@ python -m src.train                        # train, log to MLflow, register 'pro
 python -m src.generate_current_batch       # simulate a drifted batch
 python -m src.monitoring                   # Evidently drift report + prediction PSI
 python -m src.retrain                      # trigger check -> retrain + decision record
+python -m src.calibrate                    # v2: isotonic calibration + cost-based threshold
 pytest tests/ -q
 
 uvicorn app:app --reload                   # API on http://127.0.0.1:8000
@@ -154,13 +204,15 @@ curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" \
 │   ├── evaluate.py               imbalance-aware metrics
 │   ├── generate_current_batch.py simulated post-deployment batch with drift
 │   ├── monitoring.py             Evidently feature drift + prediction PSI
-│   └── retrain.py                multi-signal trigger + governance record
+│   ├── retrain.py                multi-signal trigger + governance record
+│   └── calibrate.py              v2: isotonic calibration + cost-based threshold
 ├── app.py                        FastAPI inference service with prediction logging
-├── tests/                        API tests run in CI
+├── tests/                        API + calibration tests, run in CI
 ├── Data_Preparation.ipynb        executed EDA + preparation walkthrough
 ├── Model_Development_and_Tracking.ipynb
 ├── Operations_Monitoring_and_Evidence.ipynb
 ├── colab_quickstart.ipynb        one-click run of the whole pipeline
+├── calibration_and_threshold.ipynb  v2: calibration, cost threshold, sensitivity
 ├── artifacts/                    served model, reference sample, drift + retrain records
 ├── Dockerfile
 └── .github/workflows/ci.yml      test → build → run container → hit live endpoints
