@@ -18,13 +18,19 @@ What this does:
          flag a patient when  p  >  intervention_cost / (effectiveness * readmission_cost)
      It also tunes the threshold empirically on validation, as a cross-check.
   4) Saves the calibrated pipeline + a JSON summary to artifacts/.
+  5) Exports the isotonic step as a small JSON lookup table
+     (artifacts/calibration_map.json) that the API serves from. The table records
+     a SHA-256 fingerprint of the model file it was fitted on, so the API can
+     refuse a stale table after the model is retrained.
 
 The cost figures are ILLUSTRATIVE ASSUMPTIONS, not facts about any hospital.
 Change them in COSTS (or pass your own) — the method is the point.
 
 Run:  python -m src.calibrate
 """
+import hashlib
 import json
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -43,6 +49,16 @@ COSTS = {
 }
 
 
+CALIBRATION_MAP_FILE = "calibration_map.json"
+
+
+def interpolate(raw_scores, x_knots, y_knots):
+    """Isotonic step as float64 linear interpolation, clipped at the end knots."""
+    p = np.interp(np.asarray(raw_scores, dtype=np.float64),
+                  np.asarray(x_knots, dtype=np.float64), np.asarray(y_knots, dtype=np.float64))
+    return np.clip(p, 0.0, 1.0)
+
+
 class CalibratedModel:
     """The trained pipeline plus an isotonic mapping on its output score.
 
@@ -58,7 +74,11 @@ class CalibratedModel:
         return self.pipeline.predict_proba(X)[:, 1]
 
     def predict_proba(self, X):
-        p = np.clip(self.isotonic.predict(self.raw_score(X)), 0.0, 1.0)
+        # Same arithmetic as the served path (apply_calibration_map): float64 linear
+        # interpolation through the isotonic knots. sklearn's own predict() works in the
+        # input's float32 and can differ in the 8th decimal, enough to flip a patient who
+        # sits exactly on the threshold, so evaluation and serving share one function.
+        p = interpolate(self.raw_score(X), self.isotonic.X_thresholds_, self.isotonic.y_thresholds_)
         return np.column_stack([1.0 - p, p])
 
 
@@ -135,6 +155,41 @@ def tune_threshold(y, p, costs=COSTS, grid=None):
     return float(best)
 
 
+def file_sha256(path):
+    """Fingerprint of a file's bytes (used to tie a calibration map to one model file)."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def export_calibration_map(iso, path, model_path=None, costs=COSTS):
+    """Write the fitted isotonic step as a plain JSON lookup table.
+
+    Isotonic regression is a piecewise-linear function through (x_thresholds,
+    y_thresholds), clipped at both ends, so the table plus `interpolate` gives
+    exactly what CalibratedModel.predict_proba gives. JSON instead of a pickle: readable, diff-able, small, and
+    loading it never executes code.
+    """
+    cmap = {
+        "method": "isotonic",
+        "fit_on": "validation split",
+        "x_thresholds": [float(v) for v in iso.X_thresholds_],
+        "y_thresholds": [float(v) for v in iso.y_thresholds_],
+        "costs_assumed": dict(costs),
+        "cost_threshold": cost_threshold(costs),
+        "model_sha256": file_sha256(model_path) if model_path else None,
+    }
+    Path(path).write_text(json.dumps(cmap, indent=1))
+    return cmap
+
+
+def apply_calibration_map(raw_scores, cmap):
+    """Raw model score(s) -> calibrated probability, using an exported map."""
+    return interpolate(raw_scores, cmap["x_thresholds"], cmap["y_thresholds"])
+
+
 def run_calibration(costs=COSTS):
     pipeline = joblib.load(cfg.ARTIFACT_DIR / "best_model.pkl")
     frame = dp.get_model_frame()
@@ -179,11 +234,18 @@ def run_calibration(costs=COSTS):
     }
 
     joblib.dump(model, cfg.ARTIFACT_DIR / "calibrated_model.pkl")
+    cmap = export_calibration_map(iso, cfg.ARTIFACT_DIR / CALIBRATION_MAP_FILE,
+                                  model_path=cfg.ARTIFACT_DIR / "best_model.pkl", costs=costs)
+    # The served path (JSON map) must give exactly the probabilities evaluated above.
+    served_test = apply_calibration_map(raw_test, cmap)
+    summary["served_map_max_abs_diff_test"] = float(np.max(np.abs(served_test - cal_test)))
     (cfg.ARTIFACT_DIR / "calibration_summary.json").write_text(json.dumps(summary, indent=2))
 
     print("Calibration on TEST (raw vs isotonic):")
     print(pd.DataFrame(summary["calibration_test"]).to_string())
     print("\nThresholds:", summary["thresholds"])
+    print("\nServed map vs in-memory calibrator, max |diff| on TEST:",
+          summary["served_map_max_abs_diff_test"])
     print("\nPolicies on TEST:")
     print(pd.DataFrame(summary["policies_test"]).T.to_string())
     return summary

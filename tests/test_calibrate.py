@@ -38,3 +38,21 @@ def test_net_savings_arithmetic():
 def test_flag_nobody_saves_nothing():
     y, raw = _inflated_scores(n=1000)
     assert cal.net_savings(y, raw, 1.01)["net_saving"] == 0.0
+
+
+def test_exported_map_reproduces_the_calibrator(tmp_path):
+    """The JSON map the API serves from gives exactly the in-memory calibrated probabilities."""
+    y, raw = _inflated_scores(n=5000, seed=1)
+    iso = cal.fit_isotonic(raw, y)
+    in_memory = cal.interpolate(raw, iso.X_thresholds_, iso.y_thresholds_)
+    cmap = cal.export_calibration_map(iso, tmp_path / "map.json")
+    import json
+    served = cal.apply_calibration_map(raw, json.loads((tmp_path / "map.json").read_text()))
+    assert np.array_equal(served, in_memory)
+    assert np.allclose(in_memory, iso.predict(raw), atol=1e-6)   # same function sklearn fits
+    assert cmap["cost_threshold"] == cal.cost_threshold()
+
+
+def test_map_clips_outside_the_fitted_range():
+    cmap = {"x_thresholds": [0.2, 0.8], "y_thresholds": [0.05, 0.30]}
+    assert list(cal.apply_calibration_map([0.0, 0.5, 1.0], cmap)) == [0.05, 0.175, 0.30]

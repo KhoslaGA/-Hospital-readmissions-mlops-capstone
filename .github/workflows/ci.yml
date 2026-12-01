@@ -39,9 +39,21 @@ jobs:
           curl -s http://localhost:8000/health; echo
 
           echo "=== POST /predict (from the running container) ==="
-          curl -s -X POST http://localhost:8000/predict \
+          curl -sf -X POST http://localhost:8000/predict \
             -H "Content-Type: application/json" \
-            -d '{"features":{"time_in_hospital":9,"num_medications":30,"number_inpatient":3,"number_emergency":1,"number_diagnoses":9,"age":75,"insulin":"Up","diag_1":"Circulatory"}}'; echo
+            -d '{"features":{"time_in_hospital":9,"num_medications":30,"number_inpatient":3,"number_emergency":1,"number_diagnoses":9,"age":75,"insulin":"Up","diag_1":"Circulatory"}}' \
+            | tee predict.json; echo
+
+          echo "=== the container must serve calibrated probabilities at the cost threshold ==="
+          python - <<'PY'
+          import json
+          body = json.load(open("predict.json"))
+          cmap = json.load(open("artifacts/calibration_map.json"))
+          assert body["calibrated"] is True, body
+          assert body["threshold"] == round(cmap["cost_threshold"], 4), body
+          assert 0.0 <= body["readmission_probability"] <= 1.0, body
+          print("calibrated serving OK:", body)
+          PY
 
           echo "=== POST /predict with empty features (request validation) ==="
           curl -s -o /dev/null -w "HTTP %{http_code}\n" -X POST http://localhost:8000/predict \

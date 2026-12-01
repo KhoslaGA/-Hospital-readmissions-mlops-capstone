@@ -1,8 +1,8 @@
 # Hospital Readmission Risk — End-to-End MLOps Pipeline
 
 [![ci](https://github.com/KhoslaGA/-Hospital-readmissions-mlops-capstone/actions/workflows/ci.yml/badge.svg)](https://github.com/KhoslaGA/-Hospital-readmissions-mlops-capstone/actions/workflows/ci.yml)
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/KhoslaGA/-Hospital-readmissions-mlops-capstone/blob/main/colab_quickstart.ipynb)
-[![Open v2 in Colab](https://img.shields.io/badge/Colab-v2%20calibration-F9AB00?logo=googlecolab)](https://colab.research.google.com/github/KhoslaGA/-Hospital-readmissions-mlops-capstone/blob/main/calibration_and_threshold.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/KhoslaGA/-Hospital-readmissions-mlops-capstone/blob/capstone-v3-serve-calibrated/colab_quickstart.ipynb)
+[![Open v2 in Colab](https://img.shields.io/badge/Colab-v2%20calibration-F9AB00?logo=googlecolab)](https://colab.research.google.com/github/KhoslaGA/-Hospital-readmissions-mlops-capstone/blob/capstone-v3-serve-calibrated/calibration_and_threshold.ipynb)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
 
 Predicts whether a diabetic patient will be readmitted to hospital within 30 days, and runs the
@@ -69,8 +69,8 @@ below is measured on the untouched test split (13,995 patients, 8.97% readmitted
 | Mean predicted vs observed rate (0.0897) | 0.4021 | **0.0897** |
 | Brier score (lower is better) | 0.1912 | **0.0794** |
 | Log loss | 0.5658 | **0.2940** |
-| Expected calibration error (10 deciles) | 0.3124 | **0.0093** |
-| ROC-AUC | 0.6383 | 0.6376 |
+| Expected calibration error (10 deciles) | 0.3124 | **0.0087** |
+| ROC-AUC | 0.6383 | 0.6381 |
 
 Calibration fixes what the score *means*, not how well it ranks: ROC-AUC is essentially unchanged.
 
@@ -83,7 +83,7 @@ $500, intervention prevents 25% of readmissions, giving a threshold of 0.133.
 | Policy (scored on test) | Threshold | Flagged | Recall | Precision | Net saving per 1,000 patients |
 |---|---|---|---|---|---|
 | v1: raw score ≥ 0.5 | 0.50 | 27.1% | 0.449 | 0.149 | $15,452 |
-| **v2: calibrated ≥ cost formula** | 0.133 | 17.6% | 0.333 | 0.170 | **$24,187** |
+| **v2: calibrated ≥ cost formula** | 0.133 | 17.6% | 0.334 | 0.170 | **$24,419** |
 | Calibrated, threshold tuned on validation | 0.133 | 17.6% | 0.334 | 0.170 | $24,419 |
 | Control: raw score, threshold tuned on validation | 0.553 | 17.6% | 0.335 | 0.171 | $24,651 |
 | Flag everyone | 0 | 100% | 1.000 | 0.090 | −$163,719 |
@@ -98,6 +98,34 @@ What this does and does not show:
 - The answer depends heavily on the assumptions. Across intervention costs of $250–$1,000 and
   effectiveness of 15–40%, the formula threshold ranges from 0.04 to 0.44 and the share of patients
   flagged from 0.1% to 94% (sensitivity table in the notebook).
+
+### Serving the calibrated probability (v3)
+
+The API now serves the calibrated probability and flags patients at the cost-based threshold.
+`python -m src.calibrate` exports the isotonic step as a small JSON lookup table,
+`artifacts/calibration_map.json` (the knots of the fitted curve plus the cost threshold), and
+`app.py` applies it to the pipeline's raw score:
+
+```json
+POST /predict  ->  {"readmission_probability": 0.0288, "raw_score": 0.1065, "calibrated": true,
+                    "flag_for_intervention": 0, "threshold": 0.1333}
+```
+
+- **One function for evaluation and serving.** Both the offline evaluation and the API compute the
+  calibrated probability with the same float64 interpolation, and `src.calibrate` checks it: the
+  served map differs from the evaluated calibrator by 0.0 on all 13,995 test patients. (sklearn's
+  own `predict` works in float32 and differed by up to 4e-8, enough to flip one patient sitting on
+  the threshold, so the shared function replaced it. That is why the v2 figures above moved
+  slightly: ECE 0.0093 → 0.0087, ROC-AUC 0.6376 → 0.6381, and one more patient flagged.)
+- **A stale map is refused, not applied.** The map stores a SHA-256 fingerprint of the model file
+  it was fitted on. After a retrain the fingerprint no longer matches, so the API falls back to the
+  v1 behaviour (raw score, 0.5 threshold), reports `"calibrated": false` and says why on `/health`,
+  until `src.calibrate` is re-run. The one-click notebook re-fits the map after retraining.
+- **JSON, not a pickle.** The table is readable, diff-able in a pull request, and loading it runs
+  no code.
+- **Breaking change:** `readmitted_30d` is renamed `flag_for_intervention`, because at a 0.133
+  threshold it means "worth intervening", not "will be readmitted".
+- CI now fails unless the running container returns `"calibrated": true` at the map's threshold.
 
 ---
 
@@ -145,9 +173,9 @@ model version, re-pointed the `production` alias, and wrote a timestamped decisi
 
 - **Modest discrimination (test ROC-AUC 0.64).** The features are administrative codes, not
   clinical notes or lab trends, and 30-day readmission is hard to predict from this data.
-- **The API still serves the raw score.** v2 calibrates it (test mean score 0.40 → 0.09, matching
-  the 9% base rate) and derives the threshold from cost, but `app.py` has not been switched to the
-  calibrated model yet, so `readmission_probability` from the API is still a risk ranking.
+- **Re-calibration after a retrain is a separate step.** The retraining workflow replaces the model
+  but does not re-fit the calibration map; until `src.calibrate` runs, the API serves the raw score
+  (and says so). Re-fitting inside `retrain.py` is the next increment.
 - **The cost figures are assumptions.** A real deployment needs the hospital's own costs and the
   intervention's measured effect; the threshold moves a lot when they change.
 - **Calibration re-uses the validation split**, which also chose between the two models. With only
@@ -163,7 +191,7 @@ model version, re-pointed the `production` alias, and wrote a timestamped decisi
 ## Run it
 
 **In Colab (no setup):** click the *Open in Colab* badge above. The notebook clones this repo,
-installs dependencies, and runs training, two months of monitoring, retraining, the tests and a live API call.
+installs dependencies, and runs training, two months of monitoring, retraining, re-calibration, the tests and a live API call.
 A few minutes on a free CPU runtime.
 
 **Locally:**
@@ -176,7 +204,7 @@ python -m src.train                        # train, log to MLflow, register 'pro
 python -m src.generate_current_batch       # simulate a drifted batch
 python -m src.monitoring                   # Evidently drift report + prediction PSI
 python -m src.retrain                      # trigger check -> retrain + decision record
-python -m src.calibrate                    # v2: isotonic calibration + cost-based threshold
+python -m src.calibrate                    # v2: calibration + cost threshold; writes the map the API serves
 pytest tests/ -q
 
 uvicorn app:app --reload                   # API on http://127.0.0.1:8000
@@ -205,8 +233,8 @@ curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" \
 │   ├── generate_current_batch.py simulated post-deployment batch with drift
 │   ├── monitoring.py             Evidently feature drift + prediction PSI
 │   ├── retrain.py                multi-signal trigger + governance record
-│   └── calibrate.py              v2: isotonic calibration + cost-based threshold
-├── app.py                        FastAPI inference service with prediction logging
+│   └── calibrate.py              v2: isotonic calibration, cost threshold, served calibration map
+├── app.py                        FastAPI service: calibrated probability, intervention flag, prediction log
 ├── tests/                        API + calibration tests, run in CI
 ├── Data_Preparation.ipynb        executed EDA + preparation walkthrough
 ├── Model_Development_and_Tracking.ipynb

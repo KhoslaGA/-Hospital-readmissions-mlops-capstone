@@ -18,8 +18,8 @@
       "observed_rate": 0.0897,
       "brier": 0.0794,
       "log_loss": 0.294,
-      "ece": 0.0093,
-      "roc_auc": 0.6376
+      "ece": 0.0087,
+      "roc_auc": 0.6381
     }
   },
   "thresholds": {
@@ -40,13 +40,13 @@
     },
     "calibrated_at_cost_threshold": {
       "threshold": 0.13333,
-      "flagged": 2458,
-      "flagged_share": 0.1756,
-      "true_positives": 418,
-      "recall": 0.3331,
-      "precision": 0.1701,
-      "net_saving": 338500.0,
-      "net_saving_per_1000_patients": 24187.21
+      "flagged": 2459,
+      "flagged_share": 0.1757,
+      "true_positives": 419,
+      "recall": 0.3339,
+      "precision": 0.1704,
+      "net_saving": 341750.0,
+      "net_saving_per_1000_patients": 24419.44
     },
     "calibrated_at_tuned_threshold": {
       "threshold": 0.1333,
@@ -146,63 +146,64 @@
       {
         "decile": 1,
         "n": 1400,
-        "mean_predicted": 0.03539999946951866,
-        "observed_rate": 0.0407
+        "mean_predicted": 0.0354,
+        "observed_rate": 0.0436
       },
       {
         "decile": 2,
         "n": 1399,
-        "mean_predicted": 0.04399999976158142,
-        "observed_rate": 0.0529
+        "mean_predicted": 0.044,
+        "observed_rate": 0.0536
       },
       {
         "decile": 3,
         "n": 1400,
-        "mean_predicted": 0.04619999974966049,
-        "observed_rate": 0.0657
+        "mean_predicted": 0.0462,
+        "observed_rate": 0.0614
       },
       {
         "decile": 4,
         "n": 1399,
-        "mean_predicted": 0.066600002348423,
-        "observed_rate": 0.0565
+        "mean_predicted": 0.0666,
+        "observed_rate": 0.0572
       },
       {
         "decile": 5,
         "n": 1400,
-        "mean_predicted": 0.07609999924898148,
-        "observed_rate": 0.0857
+        "mean_predicted": 0.0761,
+        "observed_rate": 0.0821
       },
       {
         "decile": 6,
         "n": 1399,
-        "mean_predicted": 0.0812000036239624,
-        "observed_rate": 0.0729
+        "mean_predicted": 0.0812,
+        "observed_rate": 0.0743
       },
       {
         "decile": 7,
         "n": 1399,
-        "mean_predicted": 0.09220000356435776,
-        "observed_rate": 0.0951
+        "mean_predicted": 0.0922,
+        "observed_rate": 0.0965
       },
       {
         "decile": 8,
         "n": 1400,
-        "mean_predicted": 0.10930000245571136,
-        "observed_rate": 0.1086
+        "mean_predicted": 0.1093,
+        "observed_rate": 0.1079
       },
       {
         "decile": 9,
         "n": 1399,
-        "mean_predicted": 0.13650000095367432,
-        "observed_rate": 0.1215
+        "mean_predicted": 0.1365,
+        "observed_rate": 0.1222
       },
       {
         "decile": 10,
         "n": 1400,
-        "mean_predicted": 0.2093999981880188,
-        "observed_rate": 0.1971
+        "mean_predicted": 0.2094,
+        "observed_rate": 0.1979
       }
     ]
-  }
+  },
+  "served_map_max_abs_diff_test": 0.0
 }
